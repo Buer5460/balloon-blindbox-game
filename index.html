@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>气球盲盒 - 按住充气，谁充爆谁抽奖</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: #0f172a;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, #1e293b 0%, #0f172a 60%, #020617 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .stage {
+    position: relative;
+    z-index: 1;
+    width: 92vw;
+    height: 60vh;
+    max-width: 520px;
+    max-height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  /* 气球 - 无进度条，只有气球本身在慢慢变大 */
+  .balloon {
+    position: relative;
+    width: 130px;
+    height: 170px;
+    transform-origin: center bottom;
+    transition: transform 0.05s linear, filter 0.1s;
+    will-change: transform;
+  }
+  .balloon-body {
+    position: absolute;
+    inset: 0;
+    border-radius: 60% 60% 50% 50% / 70% 70% 30% 30%;
+    background: #ef4444;
+    box-shadow: inset -8px -8px 20px rgba(0,0,0,0.25),
+                inset 8px 8px 24px rgba(255,255,255,0.35);
+    background-image:
+      radial-gradient(circle at 30% 30%, rgba(255,255,255,0.45) 0%, transparent 38%),
+      radial-gradient(circle at 70% 40%, rgba(255,255,255,0.35) 0%, transparent 40%);
+    background-size: 200% 200%;
+    animation: shine 4s ease-in-out infinite;
+  }
+  @keyframes shine {
+    0%,100% { background-position: 0% 0%; }
+    50% { background-position: 100% 100%; }
+  }
+  .balloon-knot {
+    position: absolute;
+    left: 50%; bottom: -16px;
+    width: 40px; height: 28px;
+    transform: translateX(-50%);
+    border-radius: 50% 50% 40% 40%;
+    background: #b91c1c;
+    box-shadow: inset -4px -4px 10px rgba(0,0,0,0.3);
+  }
+  .balloon-string {
+    position: absolute;
+    left: 50%; bottom: -80px;
+    width: 3px; height: 60px;
+    transform: translateX(-50%);
+    background: linear-gradient(to bottom, #b91c1c, transparent);
+    opacity: 0.6;
+  }
+
+  /* 提示语 - 不显示任何数字或进度 */
+  .hint {
+    margin-top: 16px;
+    font-size: 15px;
+    color: #94a3b8;
+    letter-spacing: 1px;
+    line-height: 1.6;
+    text-align: center;
+    padding: 0 20px;
+  }
+
+  /* 结果弹层 */
+  .result {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    background: rgba(2,6,23,0.8);
+    backdrop-filter: blur(8px);
+  }
+  .result.show { display: flex; }
+  .result-card {
+    text-align: center;
+    padding: 36px 28px;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    max-width: 90vw;
+    width: 340px;
+    animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .burst-emoji { font-size: 64px; margin-bottom: 14px; display: block; }
+  .result-title { font-size: 22px; font-weight: 800; margin-bottom: 6px; letter-spacing: 2px; }
+  .result-sub { font-size: 14px; color: #94a3b8; margin-bottom: 24px; }
+
+  /* 盲盒 */
+  .blindbox { margin-bottom: 16px; }
+  .box-closed {
+    font-size: 72px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 110px; height: 110px;
+    border-radius: 30px;
+    background: rgba(255,255,255,0.08);
+    border: 2px dashed rgba(255,255,255,0.25);
+    margin: 0 auto 14px;
+    transition: transform 0.2s, border-color 0.2s;
+    user-select: none;
+  }
+  .box-closed:hover { transform: scale(1.05); border-color: #38bdf8; }
+  .box-open { display: none; flex-direction: column; align-items: center; }
+  .prize-emoji { font-size: 80px; margin-bottom: 10px; }
+  .prize-text { font-size: 22px; font-weight: 800; margin-bottom: 6px; letter-spacing: 1px; }
+  .prize-tip { font-size: 14px; color: #cbd5e1; margin-bottom: 16px; line-height: 1.5; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 28px;
+    border-radius: 12px;
+    border: none;
+    background: #38bdf8;
+    color: #000;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(56,189,248,0.35);
+    transition: transform 0.1s, filter 0.2s;
+  }
+  .btn:active { transform: scale(0.95); filter: brightness(0.9); }
+  .btn.secondary {
+    margin-top: 10px;
+    background: transparent;
+    color: #94a3b8;
+    border: 1px solid rgba(255,255,255,0.25);
+    box-shadow: none;
+  }
+
+  /* 爆炸碎片 */
+  .piece {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 30;
+    opacity: 0;
+  }
+
+  .stage, .balloon, .hint { user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <div class="balloon" id="balloon">
+    <div class="balloon-body"></div>
+    <div class="balloon-knot"></div>
+    <div class="balloon-string"></div>
+  </div>
+  <div class="piece" id="p0"></div><div class="piece" id="p1"></div><div class="piece" id="p2"></div>
+  <div class="piece" id="p3"></div><div class="piece" id="p4"></div><div class="piece" id="p5"></div>
+  <div class="piece" id="p6"></div><div class="piece" id="p7"></div>
+</div>
+
+<div class="hint">按住屏幕充气 · 气球越吹越大 · 谁充爆谁抽盲盒</div>
+
+<div class="result" id="result">
+  <div class="result-card">
+    <span class="burst-emoji" id="burstEmoji">🎈</span>
+    <div class="result-title" id="resultTitle">气球充气中</div>
+    <div class="result-sub" id="resultSub">继续按住屏幕，把气球吹大</div>
+
+    <div class="blindbox" id="blindbox" style="display:none;">
+      <div class="box-closed" id="boxClosed">🎁</div>
+      <div class="box-open" id="boxOpen">
+        <div class="prize-emoji" id="prizeEmoji">🎁</div>
+        <div class="prize-text" id="prizeText">开奖中…</div>
+        <div class="prize-tip" id="prizeTip"></div>
+      </div>
+      <button class="btn" id="openBoxBtn">抽盲盒</button>
+      <button class="btn secondary" onclick="resetGame()">返回首页</button>
+    </div>
+
+    <button class="btn" id="resetBtn" style="display:none;">再来一局</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const balloon = document.getElementById('balloon');
+  const body = document.querySelector('.balloon-body');
+  const knot = document.querySelector('.balloon-knot');
+  const result = document.getElementById('result');
+  const resultTitle = document.getElementById('resultTitle');
+  const resultSub = document.getElementById('resultSub');
+  const burstEmoji = document.getElementById('burstEmoji');
+
+  const blindbox = document.getElementById('blindbox');
+  const boxClosed = document.getElementById('boxClosed');
+  const boxOpen = document.getElementById('boxOpen');
+  const openBoxBtn = document.getElementById('openBoxBtn');
+  const prizeEmoji = document.getElementById('prizeEmoji');
+  const prizeText = document.getElementById('prizeText');
+  const prizeTip = document.getElementById('prizeTip');
+  const resetBtn = document.getElementById('resetBtn');
+
+  let state = {
+    pressure: 0,
+    threshold: 0,
+    isPressed: false,
+    gameOver: false,
+    raf: null,
+    lastTime: 0,
+    acc: 0
+  };
+
+  // 音频（用户交互后初始化，避免被浏览器拦截）
+  let audioCtx = null;
+  function ensureAudio(){
+    if (!audioCtx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    return audioCtx;
+  }
+  function playTone(freq, type, dur, vol){
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.08, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    o.start(t);
+    o.stop(t + dur);
+  }
+  function playBurst(){
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const bufSize = audioCtx.sampleRate * 0.5;
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i=0;i<bufSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufSize);
+    const n = audioCtx.createBufferSource();
+    n.buffer = buf;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t+0.5);
+    n.connect(g);
+    g.connect(audioCtx.destination);
+    n.start(t);
+  }
+
+  function randThreshold(){
+    return 90 + Math.random() * 40; // 90 ~ 130，完全不可见
+  }
+
+  // 仅气球视觉反馈，无任何数字/进度条
+  function updateView(){
+    const pct = Math.max(0, Math.min(100, state.pressure));
+    const scale = 1 + (pct/100) * 0.7;
+    balloon.style.transform = `scale(${scale}) translateY(${pct*0.1}px)`;
+    if (pct < 40) body.style.background = '#22c55e';
+    else if (pct < 75) body.style.background = '#eab308';
+    else body.style.background = '#ef4444';
+    knot.style.background = pct>=75 ? '#7f1d1d' : '#b91c1c';
+  }
+
+  // 盲盒奖池：奖励与惩罚
+  const prizes = [
+    { type:'good', emoji:'🍀', text:'幸运免罚',   desc:'本局无惩罚，你是幸运儿！' },
+    { type:'good', emoji:'🧧', text:'随机红包',   desc:'在群里发一个小红包，分享快乐。' },
+    { type:'good', emoji:'🌟', text:'人气王',      desc:'所有人为你鼓掌三下，感受掌声。' },
+    { type:'bad',  emoji:'🥛', text:'请客喝奶茶',   desc:'本局请大家喝奶茶，大杯别省！' },
+    { type:'bad',  emoji:'💃', text:'才艺表演',     desc:'表演一个节目或跳一段舞。' },
+    { type:'bad',  emoji:'🏋️', text:'体能惩罚',     desc:'立刻做 20 个深蹲，大家数数。' },
+    { type:'bad',  emoji:'🙏', text:'诚恳道歉',     desc:'向在场所有人认真道歉一次。' },
+    { type:'bad',  emoji:'🤡', text:'小丑表情',     desc:'做一个最搞笑的表情给大家看。' }
+  ];
+
+  function showBlindbox(){
+    resultTitle.textContent = '气球冲爆！';
+    resultSub.textContent = '谁按到爆炸，谁就去抽盲盒看命运';
+    burstEmoji.textContent = '💥';
+    blindbox.style.display = 'block';
+    resetBtn.style.display = 'none';
+    openBoxBtn.style.display = 'inline-flex';
+    boxClosed.style.display = 'inline-flex';
+    boxOpen.style.display = 'none';
+    prizeEmoji.textContent = '🎁';
+    prizeText.textContent = '开奖中…';
+    prizeTip.textContent = '';
+    result.classList.add('show');
+  }
+
+  openBoxBtn.addEventListener('click', ()=>{
+    ensureAudio();
+    openBoxBtn.style.display = 'none';
+    boxClosed.style.display = 'none';
+    boxOpen.style.display = 'flex';
+    let i = 0;
+    const interval = setInterval(()=>{
+      const p = prizes[i % prizes.length];
+      prizeEmoji.textContent = p.emoji;
+      prizeText.textContent = p.text;
+      i++;
+    }, 50);
+    setTimeout(()=>{
+      clearInterval(interval);
+      const p = prizes[Math.floor(Math.random()*prizes.length)];
+      prizeEmoji.textContent = p.emoji;
+      prizeText.textContent = p.text;
+      prizeText.style.color = p.type === 'good' ? '#22c55e' : '#ef4444';
+      prizeTip.textContent = p.desc;
+      prizeTip.style.color = p.type === 'good' ? '#22c55e' : '#ef4444';
+      playTone(p.type === 'good' ? 900 : 220, 'sine', 0.4, 0.1);
+      resetBtn.style.display = 'inline-flex';
+    }, 700);
+  }, {passive:false});
+
+  function burst(){
+    if (state.gameOver) return;
+    state.gameOver = true;
+    cancelAnimationFrame(state.raf);
+    ensureAudio();
+    playBurst();
+
+    const rect = balloon.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    const pieces = document.querySelectorAll('.piece');
+    const colors = ['#ef4444','#f59e0b','#22c55e','#38bdf8','#a78bfa','#f472b6'];
+    pieces.forEach((el, i)=>{
+      const ang = (i / pieces.length) * Math.PI * 2;
+      const dist = 70 + Math.random()*90;
+      const vx = Math.cos(ang) * dist;
+      const vy = Math.sin(ang) * dist - 40;
+      el.style.left = cx + 'px';
+      el.style.top = cy + 'px';
+      el.style.background = colors[i % colors.length];
+      el.style.opacity = 1;
+      el.animate([
+        { transform: `translate(0,0) scale(1)`, opacity: 1 },
+        { transform: `translate(${vx}px,${vy}px) scale(0)`, opacity: 0 }
+      ], { duration: 700, easing: 'cubic-bezier(0.23,1,0.32,1)', fill: 'forwards' });
+    });
+    balloon.style.opacity = 0;
+    setTimeout(showBlindbox, 250);
+  }
+
+  function loop(t){
+    if (!state.lastTime) state.lastTime = t;
+    const dt = t - state.lastTime;
+    state.lastTime = t;
+
+    if (state.isPressed && !state.gameOver){
+      state.acc += dt * 0.0015;
+      const inc = (0.2 + state.acc) * dt * 0.001;
+      state.pressure += inc;
+      if (state.pressure >= state.threshold){
+        state.pressure = state.threshold;
+        updateView();
+        burst();
+        return;
+      }
+      if (Math.floor(dt) % 15 === 0) playTone(200 + state.pressure*4, 'sine', 0.05, 0.025);
+    } else {
+      state.acc = 0;
+    }
+    updateView();
+    state.raf = requestAnimationFrame(loop);
+  }
+
+  function startPress(){
+    if (state.gameOver) return;
+    ensureAudio();
+    state.isPressed = true;
+    state.lastTime = 0;
+    if (!state.raf) state.raf = requestAnimationFrame(loop);
+    balloon.style.filter = 'brightness(1.2) saturate(1.25)';
+  }
+  function endPress(){
+    if (state.gameOver) return;
+    state.isPressed = false;
+    balloon.style.filter = '';
+  }
+
+  function bind(el){
+    el.addEventListener('pointerdown', (e)=>{
+      if (e.button !== 0 && e.pointerType !== 'touch') return;
+      e.preventDefault();
+      startPress();
+    }, {passive:false});
+    const stop = (e)=>{
+      if (e.button !== 0 && e.pointerType !== 'touch') return;
+      e.preventDefault();
+      endPress();
+    };
+    el.addEventListener('pointerup', stop, {passive:false});
+    el.addEventListener('pointercancel', stop, {passive:false});
+    el.addEventListener('pointerleave', stop, {passive:false});
+  }
+  bind(stage);
+  bind(balloon);
+
+  document.addEventListener('visibilitychange', ()=>{
+    if (document.hidden) endPress();
+  });
+
+  window.resetGame = function(){
+    cancelAnimationFrame(state.raf);
+    state.raf = null;
+    state.pressure = 0;
+    state.threshold = randThreshold();
+    state.isPressed = false;
+    state.gameOver = false;
+    state.lastTime = 0;
+    state.acc = 0;
+    balloon.style.opacity = 1;
+    balloon.style.transform = '';
+    balloon.style.filter = '';
+    body.style.background = '#22c55e';
+    document.querySelectorAll('.piece').forEach(p=>{ p.style.opacity=0; p.style.transform=''; });
+    result.classList.remove('show');
+    blindbox.style.display = 'none';
+    resetBtn.style.display = 'none';
+    updateView();
+  };
+
+  state.threshold = randThreshold();
+  updateView();
+})();
+</script>
+
+</body>
+</html>
