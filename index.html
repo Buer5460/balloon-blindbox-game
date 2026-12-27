@@ -73,13 +73,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
   .brand {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
   }
 
   .brand-badge {
@@ -88,7 +90,8 @@
     background: linear-gradient(135deg, #ff3b6b, #ff7a00);
     font-size: 12px;
     font-weight: 900;
-    letter-spacing: 1.5px;
+    letter-spacing: 1px;
+    white-space: nowrap;
     box-shadow: 0 4px 16px rgba(255, 59, 107, 0.4);
   }
 
@@ -96,27 +99,30 @@
     font-size: 12px;
     color: var(--muted);
     letter-spacing: 0.5px;
+    white-space: nowrap;
   }
 
   .top-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   .icon-btn {
-    height: 36px;
-    padding: 0 12px;
+    height: 34px;
+    padding: 0 10px;
     border-radius: 999px;
     border: 1px solid var(--glass-border);
     background: var(--glass);
     backdrop-filter: blur(12px);
     color: var(--text);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
+    white-space: nowrap;
     cursor: pointer;
     transition: transform 0.15s, background 0.2s;
   }
@@ -131,22 +137,31 @@
     position: relative;
     z-index: 10;
     display: flex;
-    gap: 6px;
+    align-items: center;
+    gap: 4px;
     padding: 4px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.08);
     margin-top: 8px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    flex-shrink: 0;
   }
+  .mode-pills::-webkit-scrollbar { display: none; }
 
   .mode-pill {
-    padding: 6px 12px;
+    padding: 6px 10px;
     border-radius: 999px;
     border: none;
     background: transparent;
     color: var(--muted);
     font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
     cursor: pointer;
     transition: all 0.2s ease;
   }
@@ -162,6 +177,7 @@
     position: relative;
     z-index: 5;
     flex: 1;
+    min-height: 0;
     width: 100%;
     max-width: 460px;
     display: flex;
@@ -169,6 +185,7 @@
     align-items: center;
     justify-content: center;
     touch-action: none;
+    overflow: hidden;
     cursor: pointer;
   }
 
@@ -609,10 +626,13 @@
     display: flex;
     gap: 6px;
     margin-bottom: 10px;
+    width: 100%;
   }
 
   .add-input {
     flex: 1;
+    min-width: 0;
+    width: 100%;
     padding: 10px 12px;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.15);
@@ -623,7 +643,8 @@
   }
 
   .add-select {
-    padding: 0 10px;
+    flex-shrink: 0;
+    padding: 0 8px;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.15);
     background: #1e293b;
@@ -724,6 +745,47 @@
     z-index: 10;
   }
   .shop-tag.show { display: inline-block; }
+
+  /* 移动端小屏自适应修复 */
+  @media (max-width: 440px) {
+    .scene {
+      padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+    }
+    .brand-sub { display: none; }
+    .icon-btn {
+      height: 32px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+    .balloon {
+      width: 112px;
+      height: 138px;
+    }
+    .balloon-string {
+      height: 42px;
+    }
+    .pedestal {
+      width: 180px;
+      bottom: 10%;
+    }
+    .press-pill {
+      padding: 10px 16px;
+      font-size: 13px;
+      max-width: 100%;
+    }
+    .blindbox-card {
+      padding: 24px 18px 20px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+    .editor-card {
+      padding: 18px 14px;
+      max-height: 86dvh;
+    }
+    .voucher-actions {
+      flex-wrap: wrap;
+    }
+  }
 </style>
 </head>
 <body>
