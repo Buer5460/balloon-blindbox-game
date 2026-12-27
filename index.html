@@ -630,6 +630,100 @@
     color: #fff;
     font-size: 13px;
   }
+
+  /* 商业测试券 & 核销 */
+  .voucher-box {
+    display: none;
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(255, 184, 0, 0.1);
+    border: 1px dashed rgba(255, 184, 0, 0.45);
+  }
+  .voucher-box.show { display: block; }
+  .voucher-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #fde047;
+    margin-bottom: 8px;
+  }
+  .voucher-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .mini-btn {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mini-btn.redeem {
+    background: #10b981;
+    border-color: #10b981;
+    color: #032016;
+  }
+  .mini-btn.done {
+    background: rgba(255,255,255,0.12);
+    color: #94a3b8;
+    border-color: transparent;
+  }
+
+  /* 数据看板 */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-tile {
+    padding: 12px 10px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+  }
+  .stat-val {
+    font-size: 24px;
+    font-weight: 900;
+    color: #00e5ff;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-lbl {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .biz-builder {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .biz-title {
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 8px;
+    color: #fde047;
+  }
+  .shop-tag {
+    display: none;
+    margin-top: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 184, 0, 0.14);
+    border: 1px solid rgba(255, 184, 0, 0.35);
+    color: #fde047;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 10;
+  }
+  .shop-tag.show { display: inline-block; }
 </style>
 </head>
 <body>
@@ -643,6 +737,7 @@
       <span class="brand-sub">未知极限 · 胆大者胜</span>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" id="statsBtn" type="button">📊 数据</button>
       <button class="icon-btn" id="editBoxBtn" type="button">🎁 奖池</button>
       <button class="icon-btn" id="soundBtn" type="button">🔊</button>
     </div>
@@ -650,10 +745,12 @@
 
   <div class="mode-pills" id="modePills">
     <button class="mode-pill active" data-mode="party" type="button">🍻 聚会局</button>
+    <button class="mode-pill" data-mode="biz" type="button">🏪 门店局</button>
     <button class="mode-pill" data-mode="truth" type="button">🔥 真心话</button>
     <button class="mode-pill" data-mode="couple" type="button">💘 情侣局</button>
     <button class="mode-pill" data-mode="custom" type="button">✏️ 自定义</button>
   </div>
+  <div class="shop-tag" id="shopTag"></div>
 
   <div class="arena" id="arena">
     <div class="air-ring"></div>
@@ -688,6 +785,13 @@
         <div class="prize-emoji" id="prizeEmoji">🤡</div>
         <div class="prize-name" id="prizeName">...</div>
         <div class="prize-tip" id="prizeTip">...</div>
+        <div class="voucher-box" id="voucherBox">
+          <div class="voucher-code" id="voucherCode">券码：POP-8888</div>
+          <div class="voucher-actions">
+            <button class="mini-btn redeem" id="redeemBtn" type="button">店员核销</button>
+            <button class="mini-btn" id="copyWxBtn" type="button">复制微信号领券</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -696,11 +800,49 @@
   </div>
 </div>
 
-<!-- 自定义奖池弹窗 -->
+<!-- 实时数据看板弹窗 -->
+<div class="modal-mask" id="statsModal">
+  <div class="editor-card">
+    <div class="editor-head">
+      <h3>📊 商业测试实时数据</h3>
+      <button class="icon-btn" id="closeStatsBtn" type="button">关闭</button>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-tile">
+        <div class="stat-val" id="stUv">-</div>
+        <div class="stat-lbl">参与人数 (UV)</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val" id="stPv">-</div>
+        <div class="stat-lbl">总访问量 (PV)</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val" id="stStarts">-</div>
+        <div class="stat-lbl">充气开局数</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val" id="stBooms">-</div>
+        <div class="stat-lbl">气球爆炸 / 开盒</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val" id="stClaims">-</div>
+        <div class="stat-lbl">商业券发放</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val" id="stRedeems">-</div>
+        <div class="stat-lbl">到店核销数</div>
+      </div>
+    </div>
+    <div class="editor-list" id="statsRecent" style="max-height:170px;"></div>
+    <button class="icon-btn" id="refreshStatsBtn" type="button" style="justify-content:center;width:100%;">🔄 刷新全网数据</button>
+  </div>
+</div>
+
+<!-- 自定义奖池 & 门店推广生成器弹窗 -->
 <div class="modal-mask" id="editorModal">
   <div class="editor-card">
     <div class="editor-head">
-      <h3>🎁 当前盲盒奖池</h3>
+      <h3>🎁 盲盒奖池 & 商业配置</h3>
       <button class="icon-btn" id="closeEditorBtn" type="button">完成</button>
     </div>
     <div class="add-row">
@@ -712,6 +854,14 @@
       <button class="icon-btn" id="addPrizeBtn" type="button">添加</button>
     </div>
     <div class="editor-list" id="editorList"></div>
+    <div class="biz-builder">
+      <div class="biz-title">🏪 一键生成门店测试专属链接</div>
+      <div class="add-row">
+        <input class="add-input" id="shopNameInput" placeholder="店名（如：老友精酿酒馆）" maxlength="20">
+        <input class="add-input" id="shopWxInput" placeholder="微信号（可选）" maxlength="24">
+      </div>
+      <button class="icon-btn" id="genShopUrlBtn" type="button" style="width:100%;justify-content:center;background:rgba(255,184,0,0.16);border-color:rgba(255,184,0,0.4);color:#fde047;">🔗 复制专属测试链接</button>
+    </div>
   </div>
 </div>
 
@@ -746,8 +896,75 @@
   const newText = document.getElementById('newText');
   const addPrizeBtn = document.getElementById('addPrizeBtn');
 
+  const statsBtn = document.getElementById('statsBtn');
+  const statsModal = document.getElementById('statsModal');
+  const closeStatsBtn = document.getElementById('closeStatsBtn');
+  const refreshStatsBtn = document.getElementById('refreshStatsBtn');
+  const statsRecent = document.getElementById('statsRecent');
+  const voucherBox = document.getElementById('voucherBox');
+  const voucherCode = document.getElementById('voucherCode');
+  const redeemBtn = document.getElementById('redeemBtn');
+  const copyWxBtn = document.getElementById('copyWxBtn');
+  const shopTag = document.getElementById('shopTag');
+  const shopNameInput = document.getElementById('shopNameInput');
+  const shopWxInput = document.getElementById('shopWxInput');
+  const genShopUrlBtn = document.getElementById('genShopUrlBtn');
+
+  // 统计与商业参数
+  const STATS_API = 'https://balloon-stats-api.onrender.com';
+  const params = new URLSearchParams(location.search);
+  let shopName = (params.get('shop') || '').trim();
+  let shopWx = (params.get('wx') || '').trim();
+
+  let uid = '';
+  try {
+    uid = localStorage.getItem('balloon_uid') || '';
+    if (!uid) {
+      uid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem('balloon_uid', uid);
+    }
+  } catch (e) {
+    uid = 'u_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  let localStats = { pv: 0, starts: 0, booms: 0, boxOpens: 0, claims: 0, redeems: 0 };
+  try {
+    const ls = localStorage.getItem('balloon_local_stats');
+    if (ls) localStats = Object.assign(localStats, JSON.parse(ls));
+  } catch (e) {}
+
+  function trackEvent(type, prizeText) {
+    if (type === 'pv') localStats.pv++;
+    if (type === 'start') localStats.starts++;
+    if (type === 'boom') localStats.booms++;
+    if (type === 'box_open') localStats.boxOpens++;
+    if (type === 'claim') localStats.claims++;
+    if (type === 'redeem') localStats.redeems++;
+    try { localStorage.setItem('balloon_local_stats', JSON.stringify(localStats)); } catch (e) {}
+
+    fetch(STATS_API + '/api/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        type,
+        uid,
+        shop: shopName || '默认测试场',
+        prize: prizeText || ''
+      })
+    }).catch(() => {});
+  }
+
   // 多场景盲盒词库
   const PRESETS = {
+    biz: [
+      { type:'good', voucher:true, emoji:'🎫', text:'全单 88 折特权券', desc:'恭喜！向店员出示下方核销码立享本桌 88 折。' },
+      { type:'good', voucher:true, emoji:'🍹', text:'免费招牌饮品 1 杯', desc:'本店招牌特调/饮品免费送 1 杯，当场核销！' },
+      { type:'good', voucher:true, emoji:'💰', text:'立减 10 元代金券', desc:'加店长微信或出示核销码，本单直接减 10 元。' },
+      { type:'bad',  voucher:true, emoji:'🍻', text:'买一送一（请全桌）', desc:'充爆气球啦！点一杯招牌酒水/饮品，本店再送 1 杯！' },
+      { type:'bad',  emoji:'📸', text:'发朋友圈/小红书打卡', desc:'拍一张现场合照发圈，找店员领神秘小食一份！' },
+      { type:'bad',  emoji:'🎤', text:'现场喊口号免单挑战', desc:'大声夸赞“这家店太绝了”即可解锁再来一局机会！' }
+    ],
     party: [
       { type:'good', emoji:'🍀', text:'幸运免死金牌', desc:'本局免罚！可留着抵消下一次惩罚。' },
       { type:'good', emoji:'🧧', text:'发个小红包', desc:'运气爆棚？给大家发个 5 元拼手气红包！' },
@@ -794,6 +1011,7 @@
     threshold: 100,
     isPressed: false,
     gameOver: false,
+    roundStarted: false,
     raf: null,
     lastTime: 0,
     holdSec: 0,
@@ -924,6 +1142,7 @@
     if (state.gameOver) return;
     state.gameOver = true;
     state.isPressed = false;
+    trackEvent('boom');
     cancelAnimationFrame(state.raf);
     state.raf = null;
     scene.classList.remove('is-pressing');
@@ -982,8 +1201,12 @@
   }
 
   function startPress() {
-    if (state.gameOver || editorModal.classList.contains('show')) return;
+    if (state.gameOver || editorModal.classList.contains('show') || statsModal.classList.contains('show')) return;
     ensureAudio();
+    if (!state.roundStarted) {
+      state.roundStarted = true;
+      trackEvent('start');
+    }
     state.isPressed = true;
     state.lastTime = 0;
     balloonWrap.classList.remove('idle');
@@ -1040,6 +1263,21 @@
       prizeName.textContent = item.text;
       prizeTip.textContent = item.desc || (item.type === 'good' ? '运气不错，好好享受！' : '愿赌服输，马上执行！');
 
+      if (item.voucher) {
+        const code = 'POP-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+        voucherCode.textContent = '核销码：' + code + (shopName ? ' · ' + shopName : '');
+        redeemBtn.textContent = '店员核销';
+        redeemBtn.className = 'mini-btn redeem';
+        redeemBtn.disabled = false;
+        copyWxBtn.style.display = shopWx ? 'inline-block' : 'none';
+        if (shopWx) copyWxBtn.textContent = '复制微信：' + shopWx;
+        voucherBox.classList.add('show');
+        trackEvent('claim', item.text);
+      } else {
+        voucherBox.classList.remove('show');
+      }
+
+      trackEvent('box_open', item.text);
       prizeReveal.classList.add('show');
       replayBtn.style.display = 'block';
 
@@ -1061,6 +1299,7 @@
     state.threshold = randThreshold();
     state.isPressed = false;
     state.gameOver = false;
+    state.roundStarted = false;
     state.lastTime = 0;
     state.holdSec = 0;
 
@@ -1144,6 +1383,112 @@
     newText.value = '';
     renderEditor();
   });
+
+  // 核销与复制微信号
+  redeemBtn.addEventListener('click', () => {
+    if (redeemBtn.disabled) return;
+    redeemBtn.disabled = true;
+    redeemBtn.textContent = '✅ 已核销';
+    redeemBtn.className = 'mini-btn done';
+    trackEvent('redeem', prizeName.textContent);
+  });
+
+  copyWxBtn.addEventListener('click', () => {
+    if (!shopWx) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(shopWx).then(() => {
+        copyWxBtn.textContent = '✅ 已复制微信号';
+      }).catch(() => {});
+    }
+  });
+
+  // 一键生成门店测试链接
+  genShopUrlBtn.addEventListener('click', () => {
+    const s = shopNameInput.value.trim() || '测试合作门店';
+    const w = shopWxInput.value.trim();
+    const u = new URL(location.href);
+    u.search = '';
+    u.searchParams.set('shop', s);
+    if (w) u.searchParams.set('wx', w);
+    const finalUrl = u.toString();
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(finalUrl).then(() => {
+        genShopUrlBtn.textContent = '✅ 已复制专属链接，快去分享测试！';
+        setTimeout(() => { genShopUrlBtn.textContent = '🔗 复制专属测试链接'; }, 2500);
+      }).catch(() => {
+        prompt('请复制你的门店专属测试链接：', finalUrl);
+      });
+    } else {
+      prompt('请复制你的门店专属测试链接：', finalUrl);
+    }
+  });
+
+  // 实时数据看板
+  async function loadStats() {
+    document.getElementById('stUv').textContent = '...';
+    statsRecent.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:10px;">正在拉取全网统计（若服务刚唤醒需几秒）…</div>';
+    try {
+      const q = shopName ? ('?shop=' + encodeURIComponent(shopName)) : '';
+      const r = await fetch(STATS_API + '/api/stats' + q);
+      const d = await r.json();
+      if (d && d.ok && d.total) {
+        const t = d.total;
+        document.getElementById('stUv').textContent = Math.max(t.uv || 0, 1);
+        document.getElementById('stPv').textContent = Math.max(t.pv || 0, localStats.pv);
+        document.getElementById('stStarts').textContent = Math.max(t.starts || 0, localStats.starts);
+        document.getElementById('stBooms').textContent = (t.booms || 0) + ' / ' + (t.boxOpens || 0);
+        document.getElementById('stClaims').textContent = t.claims || 0;
+        document.getElementById('stRedeems').textContent = t.redeems || 0;
+
+        statsRecent.innerHTML = '';
+        if (d.recent && d.recent.length) {
+          d.recent.slice(0, 10).forEach(ev => {
+            const row = document.createElement('div');
+            row.className = 'editor-item';
+            const tm = ev.time ? ev.time.slice(11, 19) : '';
+            row.innerHTML = `<div class="editor-item-info"><div class="editor-item-title">🎁 ${ev.prize}</div><div class="editor-item-desc">${ev.shop} · ${tm}</div></div>`;
+            statsRecent.appendChild(row);
+          });
+        } else {
+          statsRecent.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:10px;">暂无开盒记录，快去吹爆一局吧！</div>';
+        }
+        return;
+      }
+    } catch (e) {}
+    // 兜底显示本地统计
+    document.getElementById('stUv').textContent = '1+';
+    document.getElementById('stPv').textContent = localStats.pv;
+    document.getElementById('stStarts').textContent = localStats.starts;
+    document.getElementById('stBooms').textContent = localStats.booms + ' / ' + localStats.boxOpens;
+    document.getElementById('stClaims').textContent = localStats.claims;
+    document.getElementById('stRedeems').textContent = localStats.redeems;
+    statsRecent.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:10px;">统计服务唤醒中，当前显示本机数据</div>';
+  }
+
+  statsBtn.addEventListener('click', () => {
+    statsModal.classList.add('show');
+    loadStats();
+  });
+  closeStatsBtn.addEventListener('click', () => statsModal.classList.remove('show'));
+  refreshStatsBtn.addEventListener('click', loadStats);
+
+  // 初始化商业模式与页面访问上报
+  if (shopName) {
+    currentMode = 'biz';
+    document.querySelectorAll('.mode-pill').forEach(el => {
+      el.classList.toggle('active', el.dataset.mode === 'biz');
+    });
+    shopTag.textContent = '🏪 ' + shopName + ' · 专属挑战局';
+    shopTag.classList.add('show');
+    shopNameInput.value = shopName;
+    if (shopWx) shopWxInput.value = shopWx;
+  }
+
+  trackEvent('pv');
+  if (params.get('stats') === '1') {
+    statsModal.classList.add('show');
+    loadStats();
+  }
 
   state.threshold = randThreshold();
   updateVisual(0);
